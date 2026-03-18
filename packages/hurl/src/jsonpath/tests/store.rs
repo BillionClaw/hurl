@@ -232,3 +232,30 @@ fn test_empty_nodelist() {
     assert!(eval(&store_value(), "$[0]").is_empty());
     assert!(eval(&store_value(), "$.book[*].not_exist").is_empty());
 }
+
+// Issue #4850: RFC 9535 Scalar array element comparison fails
+#[test]
+fn test_scalar_array_element_filter() {
+    let data = json!([
+        "efba2bf3-e6e8-4a93-948e-7b83b3ddc375",
+        "8f34e5ec-d698-4f17-a70a-28e944ee0075"
+    ]);
+
+    // Test: $[?@ != '8f34e5ec-d698-4f17-a70a-28e944ee0075']
+    // Expected: should return only the first element
+    let query = r#"$[?@ != '8f34e5ec-d698-4f17-a70a-28e944ee0075']"#;
+    let result = eval(&data, query);
+    assert_eq!(result, vec![json!("efba2bf3-e6e8-4a93-948e-7b83b3ddc375")]);
+
+    // Test: $[?(@ != '8f34e5ec-d698-4f17-a70a-28e944ee0075')] - with parentheses
+    // Expected: should return only the first element
+    let query_paren = r#"$[?(@ != '8f34e5ec-d698-4f17-a70a-28e944ee0075')]"#;
+    let result_paren = eval(&data, query_paren);
+    assert_eq!(result_paren, vec![json!("efba2bf3-e6e8-4a93-948e-7b83b3ddc375")]);
+
+    // Test: $[?@ == 'efba2bf3-e6e8-4a93-948e-7b83b3ddc375']
+    // Expected: should return only the first element
+    let query2 = r#"$[?@ == 'efba2bf3-e6e8-4a93-948e-7b83b3ddc375']"#;
+    let result2 = eval(&data, query2);
+    assert_eq!(result2, vec![json!("efba2bf3-e6e8-4a93-948e-7b83b3ddc375")]);
+}

@@ -389,4 +389,46 @@ mod tests {
         assert!(comparison.eval(&serde_json::json!({"a":110.0}), &serde_json::json!({})));
         assert!(comparison.eval(&serde_json::json!({"a":1.1e2}), &serde_json::json!({})));
     }
+
+    #[test]
+    pub fn test_scalar_array_element_comparison() {
+        // Issue #4850: RFC 9535 Scalar array element comparison fails
+        // When filtering a scalar array, @ should refer to the current element
+        let root_value = json!([
+            "efba2bf3-e6e8-4a93-948e-7b83b3ddc375",
+            "8f34e5ec-d698-4f17-a70a-28e944ee0075"
+        ]);
+
+        // @ != '8f34e5ec-d698-4f17-a70a-28e944ee0075'
+        let comparison = ComparisonExpr::new(
+            Comparable::SingularQuery(SingularQuery::Relative(RelativeSingularQuery::new(
+                vec![], // Empty segments means just @, referring to current element
+            ))),
+            Comparable::Literal(Literal::String("8f34e5ec-d698-4f17-a70a-28e944ee0075".to_string())),
+            ComparisonOp::NotEqual,
+        );
+
+        // Test with first element (should be true - not equal)
+        let first = &root_value[0];
+        assert!(comparison.eval(first, &root_value), "First element should not equal the UUID");
+
+        // Test with second element (should be false - they are equal)
+        let second = &root_value[1];
+        assert!(!comparison.eval(second, &root_value), "Second element should equal the UUID");
+
+        // Also test == operator
+        let comparison_eq = ComparisonExpr::new(
+            Comparable::SingularQuery(SingularQuery::Relative(RelativeSingularQuery::new(
+                vec![],
+            ))),
+            Comparable::Literal(Literal::String("efba2bf3-e6e8-4a93-948e-7b83b3ddc375".to_string())),
+            ComparisonOp::Equal,
+        );
+
+        // Test with first element (should be true - equal)
+        assert!(comparison_eq.eval(first, &root_value), "First element should equal the UUID");
+
+        // Test with second element (should be false - not equal)
+        assert!(!comparison_eq.eval(second, &root_value), "Second element should not equal the UUID");
+    }
 }
